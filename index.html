@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>订阅续费</title>
+<script id="hatch-space-target">
+  (() => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const root = document.documentElement;
+    const target = params.get("hatch_target");
+    if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+    const widget = params.get("hatch_view") === "widget";
+    root.dataset.hatchView = widget ? "widget" : "app";
+    if (widget) {
+      root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+      root.dataset.hatchInstance = params.get("hatch_instance") || "";
+      const sizes = ["small", "medium", "large", "watch", "watch_round"];
+      root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+      const style = document.createElement("style");
+      style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+      document.head.prepend(style);
+    }
+  })();
+</script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: #ececee; color: #111;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  button { font: inherit; border: 0; background: none; cursor: pointer; color: inherit; }
+  button, select, input { min-height: 36px; }
+  .phone {
+    max-width: 430px; margin: 0 auto; background: #fff; min-height: 100dvh;
+    position: relative; padding: 14px 0 150px;
+  }
+  @media (min-width: 480px) {
+    body { padding: 28px 0 40px; }
+    .phone { min-height: calc(100dvh - 68px); border-radius: 38px; box-shadow: 0 18px 50px rgba(0,0,0,.14), 0 2px 10px rgba(0,0,0,.06); }
+  }
+  /* header */
+  .topbar { display: flex; align-items: center; padding: 2px 14px 0; }
+  .topbar .sp { width: 40px; }
+  .topbar h1 { flex: 1; text-align: center; font-size: 17px; font-weight: 600; margin: 0; letter-spacing: .1px; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #555; font-size: 19px; }
+  .icon-btn:active { background: #f2f2f4; }
+  .total { text-align: center; padding: 16px 20px 4px; }
+  .total .amt { font-size: 46px; font-weight: 700; letter-spacing: -1.5px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .total .others { font-size: 14px; color: #8a8a8e; font-weight: 600; min-height: 0; }
+  .total .cap { font-size: 13.5px; color: #8a8a8e; margin-top: 3px; }
+  /* calendar */
+  .cal-outer { padding: 26px 18px 0; }
+  .cal-wrap { position: relative; perspective: 1100px; }
+  .rings { position: absolute; top: -11px; left: 26px; right: 26px; display: flex; justify-content: space-between; z-index: 3; pointer-events: none; }
+  .rings i { width: 9px; height: 21px; border: 2px solid #c6c6cc; border-radius: 6px; background: linear-gradient(#fff 45%, transparent 45%); display: block; }
+  .cal-card {
+    background: #fff; border: 1px solid #efeff1; border-radius: 18px;
+    box-shadow: 0 10px 26px rgba(0,0,0,.07), 0 2px 6px rgba(0,0,0,.04);
+    padding: 16px 14px 12px; position: relative; touch-action: pan-y;
+  }
+  .cal-card.flip-old { position: absolute; inset: 0; z-index: 2; pointer-events: none; backface-visibility: hidden; }
+  .cal-card.flip-next { transform-origin: 50% 0; animation: flipUp .48s cubic-bezier(.45,.05,.35,1) forwards; }
+  .cal-card.flip-prev { transform-origin: 50% 100%; animation: flipDown .48s cubic-bezier(.45,.05,.35,1) forwards; }
+  @keyframes flipUp { 0% { transform: rotateX(0); opacity: 1; } 70% { opacity: 1; } 100% { transform: rotateX(-88deg); opacity: .25; } }
+  @keyframes flipDown { 0% { transform: rotateX(0); opacity: 1; } 70% { opacity: 1; } 100% { transform: rotateX(88deg); opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .cal-card.flip-next, .cal-card.flip-prev { animation: none; opacity: 0; } }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 8px; }
+  .cal-head .mt { font-size: 16.5px; font-weight: 700; }
+  .cal-head .mt span { color: #a7a7ad; font-weight: 500; margin-left: 5px; }
+  .cal-nav { display: flex; gap: 2px; }
+  .cal-nav button { width: 38px; height: 36px; font-size: 20px; color: #333; border-radius: 10px; display: grid; place-items: center; }
+  .cal-nav button:active { background: #f2f2f4; }
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .week div { text-align: center; font-size: 11px; color: #a7a7ad; padding: 3px 0 6px; font-weight: 500; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .cell { height: 46px; display: grid; place-items: center; position: relative; border-radius: 12px; font-size: 14.5px; font-variant-numeric: tabular-nums; padding: 0; width: 100%; }
+  .cell.adj { color: #c9c9ce; }
+  .cell .today-dot { width: 30px; height: 30px; border-radius: 50%; background: #111; color: #fff; display: grid; place-items: center; font-weight: 600; }
+  .cell.sel { background: #f0f0f3; }
+  .cell .tile-wrap { position: relative; }
+  .cell .badge {
+    position: absolute; right: -8px; bottom: -5px; background: #fff; color: #333;
+    font-size: 9.5px; font-weight: 700; line-height: 1; padding: 2px 3.5px; border-radius: 99px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.18);
+  }
+  .cell .more { position: absolute; right: -11px; top: -6px; background: #111; color: #fff; font-size: 9px; font-weight: 700; padding: 1.5px 4px; border-radius: 99px; }
+  .cell.today-icon .tile { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #111; }
+  .tile {
+    display: grid; place-items: center; color: #fff; font-weight: 700; flex: none;
+    border-radius: 27%; line-height: 1; overflow: hidden; text-align: center;
+  }
+  .tile.light { color: #111; border: 1px solid #e6e6ea; }
+  .tile.grey { filter: grayscale(1); opacity: .45; }
+  .back-month { display: flex; justify-content: center; margin-top: 12px; }
+  .back-month button { font-size: 13px; font-weight: 600; color: #333; background: #f2f2f4; padding: 7px 16px; border-radius: 99px; min-height: 36px; }
+  .back-month[hidden] { display: none; }
+  /* list */
+  .list-head { display: flex; align-items: center; justify-content: space-between; padding: 24px 20px 6px; }
+  .list-head h2 { font-size: 19px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px; }
+  .filter-chip { font-size: 12.5px; font-weight: 600; background: #111; color: #fff; border-radius: 99px; padding: 5px 11px; min-height: 30px; }
+  .sort-pill { font-size: 13px; color: #555; background: #f2f2f4; border-radius: 99px; padding: 7px 13px; font-weight: 500; min-height: 36px; }
+  .rows { padding: 2px 8px 0; }
+  .row { display: flex; align-items: center; gap: 13px; width: 100%; text-align: left; padding: 11px 12px; border-radius: 16px; min-height: 64px; }
+  .row:active { background: #f6f6f8; }
+  .row .tile { width: 42px; height: 42px; font-size: 17px; border-radius: 11px; }
+  .row .mid { flex: 1; min-width: 0; }
+  .row .name { font-size: 15.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+  .row .sub { font-size: 12.5px; color: #9a9aa0; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .price { font-size: 15.5px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  .row .price small { display: block; font-size: 11.5px; color: #9a9aa0; font-weight: 500; margin-top: 2px; }
+  .row.paid { opacity: .45; }
+  .row.paid .price small { color: #34a853; font-weight: 600; }
+  .row.soon { background: #fff7ec; }
+  .row.soon .price small { color: #e07b00; font-weight: 700; }
+  .tag { font-size: 10.5px; font-weight: 600; color: #8a8a8e; background: #f0f0f3; padding: 2px 7px; border-radius: 99px; flex: none; }
+  .tag.warn { color: #e07b00; background: #ffeeda; }
+  .empty { text-align: center; padding: 34px 30px 10px; color: #9a9aa0; font-size: 14px; }
+  .empty button { margin-top: 14px; background: #111; color: #fff; font-weight: 600; font-size: 14.5px; padding: 11px 24px; border-radius: 99px; }
+  /* summary */
+  .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 22px 18px 0; }
+  .sum-card { background: #f7f7f9; border-radius: 16px; padding: 13px 15px; min-height: 74px; }
+  .sum-card .k { font-size: 12px; color: #9a9aa0; font-weight: 500; }
+  .sum-card .v { font-size: 18px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .sum-card .v small { font-size: 12px; color: #9a9aa0; font-weight: 500; display: block; margin-top: 1px; }
+  /* fab */
+  .fab {
+    position: fixed; bottom: calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    right: 20px; width: 58px; height: 58px; border-radius: 50%; background: #111; color: #fff;
+    font-size: 30px; font-weight: 300; line-height: 1; display: grid; place-items: center;
+    box-shadow: 0 10px 24px rgba(0,0,0,.25); z-index: 20;
+  }
+  @media (min-width: 480px) { .fab { right: calc(50% - 215px + 20px); } }
+  .fab:active { transform: scale(.94); }
+  /* sheets */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.38); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .overlay.open { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: fixed; left: 50%; bottom: 0; transform: translate(-50%, 105%); z-index: 41;
+    width: min(430px, 100%); max-height: 90dvh; overflow-y: auto; background: #fff;
+    border-radius: 26px 26px 0 0; padding: 10px 20px calc(22px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    transition: transform .32s cubic-bezier(.32,.72,.24,1);
+  }
+  .sheet.open { transform: translate(-50%, 0); }
+  .grab { width: 38px; height: 5px; border-radius: 99px; background: #dcdce0; margin: 2px auto 12px; }
+  .sheet h3 { font-size: 18px; font-weight: 700; margin: 0 0 14px; }
+  .presets { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 12px; scrollbar-width: none; }
+  .presets::-webkit-scrollbar { display: none; }
+  .preset { flex: none; display: flex; flex-direction: column; align-items: center; gap: 5px; width: 56px; padding: 2px 0; }
+  .preset .tile { width: 46px; height: 46px; font-size: 18px; border-radius: 12px; }
+  .preset span { font-size: 11px; color: #666; white-space: nowrap; max-width: 56px; overflow: hidden; text-overflow: ellipsis; }
+  .preset.on .tile { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #111; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12.5px; color: #9a9aa0; font-weight: 600; margin-bottom: 6px; }
+  .field input[type="text"], .field input[type="number"], .field input[type="date"], .field select, .field textarea {
+    width: 100%; font: inherit; font-size: 16px; padding: 11px 13px; border: 1px solid #e6e6ea;
+    border-radius: 13px; background: #fafafb; outline: none; color: #111; appearance: none;
+  }
+  .field textarea { min-height: 44px; resize: vertical; }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: #111; background: #fff; }
+  .two { display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; }
+  .two-eq { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); background: #f0f0f3; border-radius: 13px; padding: 3px; }
+  .seg button { padding: 9px 0; font-size: 14px; font-weight: 500; color: #777; border-radius: 10px; min-height: 38px; }
+  .seg button.on { background: #fff; color: #111; font-weight: 700; box-shadow: 0 1px 5px rgba(0,0,0,.1); }
+  .swatches { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
+  .sw { width: 34px; height: 34px; border-radius: 50%; flex: none; padding: 0; }
+  .sw.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #111; }
+  .glyph-row { display: flex; gap: 12px; align-items: center; }
+  .glyph-row .tile { width: 46px; height: 46px; font-size: 19px; border-radius: 12px; }
+  .glyph-row input { width: 84px !important; text-align: center; }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 14px; }
+  .switch-row .t { font-size: 15px; font-weight: 500; }
+  .switch { position: relative; width: 52px; height: 32px; flex: none; }
+  .switch input { position: absolute; inset: 0; margin: 0; cursor: pointer; appearance: none; -webkit-appearance: none; background: #e2e2e7; border-radius: 99px; transition: background .2s; min-height: 0; }
+  .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: transform .2s; }
+  .switch input:checked { background: #34c759; }
+  .switch input:checked::after { transform: translateX(20px); }
+  .save-btn { width: 100%; background: #111; color: #fff; font-size: 16px; font-weight: 700; padding: 15px; border-radius: 16px; margin-top: 4px; }
+  .save-btn:active { opacity: .85; }
+  .form-err { color: #e03131; font-size: 13px; text-align: center; min-height: 18px; margin: 6px 0 0; }
+  .edit-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; margin-top: 14px; }
+  .edit-actions button { background: #f2f2f4; font-size: 13.5px; font-weight: 600; padding: 12px 4px; border-radius: 13px; min-height: 44px; }
+  .edit-actions button.danger { color: #e03131; background: #fff0f0; }
+  .menu-row { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left; padding: 15px 2px; font-size: 15.5px; font-weight: 500; border-bottom: 1px solid #f0f0f3; min-height: 54px; }
+  .menu-row .arr { color: #c4c4ca; font-size: 18px; }
+  .menu-row.danger { color: #e03131; }
+  .sheet .note-line { font-size: 12.5px; color: #b0b0b6; text-align: center; margin: 16px 0 0; }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(96px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    transform: translate(-50%, 16px); background: #111; color: #fff; font-size: 14px; font-weight: 600;
+    padding: 11px 20px; border-radius: 99px; z-index: 60; opacity: 0; pointer-events: none; transition: all .25s;
+    max-width: 88vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  /* widget */
+  #widget { display: none; }
+  html[data-hatch-view="widget"] body { background: transparent; padding: 0; }
+  html[data-hatch-view="widget"] .phone, html[data-hatch-view="widget"] .fab, html[data-hatch-view="widget"] .sheet, html[data-hatch-view="widget"] .overlay, html[data-hatch-view="widget"] .toast { display: none !important; }
+  @media (prefers-color-scheme: dark) { html[data-hatch-view="widget"] #widget { color: #f5f5f7; } html[data-hatch-view="widget"] #widget .w-cap { color: #a7a7ad; } html[data-hatch-view="widget"] #widget .w-next { color: #d6d6db; } }
+  html[data-hatch-view="widget"] #widget {
+    display: flex; flex-direction: column; justify-content: center; height: 100dvh;
+    padding: 16px 24px; color: #111; font-family: inherit;
+  }
+  #widget .w-cap { font-size: 12px; color: #8a8a8e; font-weight: 600; }
+  #widget .w-amt { font-size: 32px; font-weight: 700; letter-spacing: -1px; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+  #widget .w-next { font-size: 14px; color: #555; display: flex; align-items: center; gap: 8px; }
+  #widget .w-next .tile { width: 24px; height: 24px; font-size: 11px; border-radius: 7px; }
+  html[data-hatch-size="large"] #widget .w-amt { font-size: 48px; }
+  html[data-hatch-size="watch"] #widget, html[data-hatch-size="watch_round"] #widget { color: #fff; text-align: center; align-items: center; }
+  html[data-hatch-size="watch"] #widget .w-next, html[data-hatch-size="watch_round"] #widget .w-next { color: #ccc; justify-content: center; }
+  @media (prefers-color-scheme: dark) {
+    html[data-hatch-view="widget"] #widget .w-amt { color: #f5f5f7; }
+    html[data-hatch-view="widget"] #widget .w-cap { color: #a7a7ad; }
+    html[data-hatch-view="widget"] #widget .w-next { color: #d6d6db; }
+  }
+</style>
+</head>
+<body>
+<main class="phone" id="app">
+  <div class="topbar">
+    <div class="sp"></div>
+    <h1>Subscriptions</h1>
+    <button class="icon-btn" id="btnSettings" aria-label="设置">ⓘ</button>
+  </div>
+  <div class="total">
+    <div class="amt" id="totalAmt">¥0.00</div>
+    <div class="others" id="totalOthers"></div>
+    <div class="cap" id="totalCap">本月还需支付</div>
+  </div>
+  <div class="cal-outer">
+    <div class="cal-wrap" id="calWrap">
+      <div class="rings" id="rings"></div>
+      <div class="cal-card" id="calCard"></div>
+    </div>
+    <div class="back-month" id="backMonth" hidden><button id="btnBackMonth">回到本月</button></div>
+  </div>
+  <div class="list-head">
+    <h2>Upcoming <button class="filter-chip" id="filterChip" hidden></button></h2>
+    <button class="sort-pill" id="sortPill">按日期 ▾</button>
+  </div>
+  <div class="rows" id="rows"></div>
+  <div class="summary" id="summary"></div>
+</main>
+<button class="fab" id="fab" aria-label="添加订阅">＋</button>
+
+<div id="widget"></div>
+
+<div class="overlay" id="overlay"></div>
+
+<section class="sheet" id="formSheet" aria-label="订阅表单">
+  <div class="grab"></div>
+  <h3 id="formTitle">添加订阅</h3>
+  <div class="presets" id="presets"></div>
+  <div class="field"><label>名称</label><input type="text" id="fName" placeholder="例如 Spotify" maxlength="30" /></div>
+  <div class="two">
+    <div class="field"><label>金额</label><input type="number" id="fAmount" placeholder="0.00" min="0" step="0.01" inputmode="decimal" /></div>
+    <div class="field"><label>币种</label>
+      <select id="fCurrency">
+        <option value="CNY">¥ 人民币</option>
+        <option value="USD">$ 美元</option>
+        <option value="JPY">¥ 日元</option>
+        <option value="EUR">€ 欧元</option>
+        <option value="GBP">£ 英镑</option>
+      </select>
+    </div>
+  </div>
+  <div class="field"><label>周期</label>
+    <div class="seg" id="fCycle">
+      <button data-v="weekly">每周</button><button data-v="monthly" class="on">每月</button>
+      <button data-v="quarterly">每季</button><button data-v="yearly">每年</button>
+    </div>
+  </div>
+  <div class="two-eq">
+    <div class="field"><label>下次续费日期</label><input type="date" id="fDate" /></div>
+    <div class="field"><label>提前提醒</label>
+      <select id="fRemind">
+        <option value="0">不提醒</option><option value="1">提前 1 天</option>
+        <option value="3" selected>提前 3 天</option><option value="7">提前 7 天</option><option value="14">提前 14 天</option>
+      </select>
+    </div>
+  </div>
+  <div class="field"><label>图标</label>
+    <div class="glyph-row">
+      <div class="tile" id="fPreview">S</div>
+      <input type="text" id="fGlyph" maxlength="2" placeholder="字" />
+      <div class="swatches" id="fColors"></div>
+    </div>
+  </div>
+  <div class="switch-row"><span class="t">自动续费</span>
+    <span class="switch"><input type="checkbox" id="fAuto" checked aria-label="自动续费" /></span>
+  </div>
+  <div class="field"><label>备注</label><textarea id="fNote" placeholder="可选" maxlength="120"></textarea></div>
+  <button class="save-btn" id="btnSave">保存</button>
+  <p class="form-err" id="formErr"></p>
+  <div class="edit-actions" id="editActions" hidden>
+    <button id="btnMarkPaid">标记已续费</button>
+    <button id="btnPause">暂停</button>
+    <button id="btnDelete" class="danger">删除</button>
+  </div>
+</section>
+
+<section class="sheet" id="settingsSheet" aria-label="设置">
+  <div class="grab"></div>
+  <h3>设置</h3>
+  <button class="menu-row" id="btnExport"><span>导出数据（JSON）</span><span class="arr">›</span></button>
+  <button class="menu-row" id="btnImport"><span>导入数据</span><span class="arr">›</span></button>
+  <button class="menu-row danger" id="btnClear"><span>清空全部订阅</span><span class="arr">›</span></button>
+  <input type="file" id="importFile" accept="application/json,.json" hidden />
+  <p class="note-line">数据保存在这台设备的浏览器里，换设备时用导出 / 导入。</p>
+</section>
+
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+var LS_KEY = "dingyue-subs-v1";
+var CUR = { CNY: "¥", USD: "$", EUR: "€", GBP: "£", JPY: "¥" };
+var CYCLE_LABEL = { weekly: "每周", monthly: "每月", quarterly: "每季度", yearly: "每年" };
+var PER_YEAR = { weekly: 52, monthly: 12, quarterly: 4, yearly: 1 };
+var WEEK_CN = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+var PRESETS = [
+  { name: "Spotify", glyph: "S", color: "#1db954" },
+  { name: "Netflix", glyph: "N", color: "#141414", fg: "#e50914" },
+  { name: "Notion", glyph: "N", color: "#ffffff", light: true },
+  { name: "iCloud", glyph: "☁", color: "#3693f3" },
+  { name: "Apple Music", glyph: "♪", color: "#fa2d48" },
+  { name: "ChatGPT", glyph: "✦", color: "#10a37f" },
+  { name: "Claude", glyph: "✳", color: "#d97757" },
+  { name: "Figma", glyph: "F", color: "#1e1e1e" },
+  { name: "Dropbox", glyph: "◆", color: "#0061ff" },
+  { name: "Google One", glyph: "1", color: "#4285f4" },
+  { name: "YouTube", glyph: "▶", color: "#ff0033" },
+  { name: "哔哩哔哩", glyph: "哔", color: "#fb7299" },
+  { name: "网易云音乐", glyph: "云", color: "#ec4141" },
+  { name: "QQ音乐", glyph: "Q", color: "#31c27c" },
+  { name: "百度网盘", glyph: "度", color: "#06a7ff" },
+  { name: "WPS", glyph: "W", color: "#e60012" },
+  { name: "Adobe", glyph: "A", color: "#ed1c24" },
+  { name: "微信读书", glyph: "读", color: "#2e9be6" },
+  { name: "知乎", glyph: "知", color: "#0066ff" },
+  { name: "X", glyph: "𝕏", color: "#000000" }
+];
+var COLORS = ["#111111", "#e03131", "#f08c00", "#f5b301", "#2f9e44", "#0ca678", "#1971c2", "#5f3dc4", "#c2255c", "#868e96"];
+var subs = load();
+var viewY, viewM, selDay = null, sortBy = "date", editingId = null;
+var formState = { cycle: "monthly", color: "#111111", fg: "", light: false };
+var lastTotal = null; // {cur, val}
+var today = startOfDay(new Date());
+viewY = today.getFullYear(); viewM = today.getMonth();
+
+function $(id) { return document.getElementById(id); }
+function startOfDay(d) { var x = new Date(d); x.setHours(0,0,0,0); return x; }
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+function fmtKey(d) { return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+function parseKey(s) { var p = String(s).split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function money(cur, v) {
+  var sym = CUR[cur] || "¥";
+  if (cur === "JPY") return sym + Math.round(v).toLocaleString("en-US");
+  return sym + v.toFixed(2);
+}
+function load() {
+  try { var raw = localStorage.getItem(LS_KEY); var arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; }
+  catch (e) { return []; }
+}
+function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(subs)); } catch (e) {} }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function daysIn(y, m) { return new Date(y, m+1, 0).getDate(); }
+function advance(d, cycle, anchorDay) {
+  var x = new Date(d);
+  if (cycle === "weekly") { x.setDate(x.getDate() + 7); return x; }
+  var add = cycle === "monthly" ? 1 : cycle === "quarterly" ? 3 : 12;
+  var total = x.getFullYear() * 12 + x.getMonth() + add;
+  var ny = Math.floor(total / 12), nm = total % 12;
+  return new Date(ny, nm, Math.min(anchorDay || x.getDate(), daysIn(ny, nm)));
+}
+function rollForward(sub) {
+  if (sub.paused) return;
+  var d = parseKey(sub.nextDate), guard = 0;
+  sub.history = sub.history || [];
+  while (d < today && guard++ < 600) {
+    var k = fmtKey(d);
+    if (sub.history.indexOf(k) < 0) sub.history.push(k);
+    d = advance(d, sub.cycle, sub.anchorDay);
+  }
+  sub.nextDate = fmtKey(d);
+}
+function occInMonth(sub, y, m) {
+  var out = [], seen = {};
+  var mStart = new Date(y, m, 1), mEnd = new Date(y, m, daysIn(y, m));
+  (sub.history || []).forEach(function(k) {
+    var d = parseKey(k);
+    if (d >= mStart && d <= mEnd && !seen[k]) { seen[k] = 1; out.push({ sub: sub, date: d, key: k, paid: true }); }
+  });
+  var d = parseKey(sub.nextDate), guard = 0;
+  while (d <= mEnd && guard++ < 80) {
+    var k = fmtKey(d);
+    if (d >= mStart && !seen[k]) { seen[k] = 1; out.push({ sub: sub, date: new Date(d), key: k, paid: d < today }); }
+    if (sub.paused) break;
+    d = advance(d, sub.cycle, sub.anchorDay);
+  }
+  return out;
+}
+function monthOcc(y, m) {
+  var all = [];
+  subs.forEach(function(s) { all = all.concat(occInMonth(s, y, m)); });
+  return all.sort(function(a, b) { return a.date - b.date; });
+}
+function safeColor(c, fb) { return /^#[0-9a-fA-F]{3,8}$/.test(String(c || "")) ? c : fb; }
+function tileHTML(sub, size, grey) {
+  var style = "background:" + safeColor(sub.color, "#111111") + (sub.fg ? ";color:" + safeColor(sub.fg, "#ffffff") : "");
+  if (size) style += ";width:" + size + "px;height:" + size + "px;font-size:" + Math.round(size * 0.42) + "px;border-radius:" + Math.round(size * 0.27) + "px";
+  return '<span class="tile' + (sub.light ? " light" : "") + (grey ? " grey" : "") + '" style="' + style + '">' + esc(sub.glyph || (sub.name || "?").slice(0,1)) + "</span>";
+}
+function relLabel(d, paid) {
+  var diff = Math.round((startOfDay(d) - today) / 86400000);
+  if (paid) return "已扣";
+  if (diff === 0) return "今天";
+  if (diff === 1) return "明天";
+  if (diff > 1) return diff + "天后";
+  return Math.abs(diff) + "天前";
+}
+
+/* ---------- render ---------- */
+function calHTML(y, m) {
+  var occ = monthOcc(y, m), byDay = {};
+  occ.forEach(function(o) { (byDay[o.key] = byDay[o.key] || []).push(o); });
+  var first = new Date(y, m, 1);
+  var lead = (first.getDay() + 6) % 7; // Mon start
+  var totalCells = Math.ceil((lead + daysIn(y, m)) / 7) * 7;
+  var html = '<div class="cal-head"><div class="mt">' + (m + 1) + '月<span>' + y + '</span></div>' +
+    '<div class="cal-nav"><button data-nav="-1" aria-label="上个月">‹</button><button data-nav="1" aria-label="下个月">›</button></div></div>' +
+    '<div class="week"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div><div class="grid">';
+  for (var i = 0; i < totalCells; i++) {
+    var d = new Date(y, m, 1 - lead + i);
+    var k = fmtKey(d), inMonth = d.getMonth() === m, isToday = k === fmtKey(today);
+    var list = byDay[k] || [];
+    var cls = "cell" + (inMonth ? "" : " adj") + (selDay === k ? " sel" : "") + (isToday && list.length ? " today-icon" : "");
+    var inner;
+    if (list.length) {
+      var o = list[0];
+      inner = '<span class="tile-wrap">' + tileHTML(o.sub, 27, o.sub.paused || o.paid) +
+        '<span class="badge">' + d.getDate() + "</span>" +
+        (list.length > 1 ? '<span class="more">+' + (list.length - 1) + "</span>" : "") + "</span>";
+    } else if (isToday) {
+      inner = '<span class="today-dot">' + d.getDate() + "</span>";
+    } else inner = String(d.getDate());
+    html += '<button class="' + cls + '" data-day="' + k + '">' + inner + "</button>";
+  }
+  return html + "</div>";
+}
+function renderTotal(animate) {
+  var occ = monthOcc(viewY, viewM);
+  var isCur = viewY === today.getFullYear() && viewM === today.getMonth();
+  var isPast = new Date(viewY, viewM, 1) < new Date(today.getFullYear(), today.getMonth(), 1);
+  var sums = {}, counts = {};
+  occ.forEach(function(o) {
+    if (o.sub.paused) return;
+    if (isCur && o.date < today) return;
+    if (!isPast && o.paid) return;
+    sums[o.sub.currency] = (sums[o.sub.currency] || 0) + (+o.sub.amount || 0);
+    counts[o.sub.currency] = (counts[o.sub.currency] || 0) + 1;
+  });
+  var curs = Object.keys(sums).sort(function(a, b) { return counts[b] - counts[a] || sums[b] - sums[a]; });
+  var mainCur = curs[0] || "CNY", mainVal = sums[mainCur] || 0;
+  var others = curs.slice(1).map(function(c) { return "+ " + money(c, sums[c]); }).join("　");
+  $("totalOthers").textContent = others;
+  $("totalCap").textContent = isCur ? "本月还需支付" : isPast ? (viewM + 1) + "月已支付" : (viewM + 1) + "月待支付";
+  var el = $("totalAmt");
+  if (animate && lastTotal && lastTotal.cur === mainCur && lastTotal.val !== mainVal) {
+    var from = lastTotal.val, t0 = null;
+    var step = function(ts) {
+      if (!t0) t0 = ts;
+      var p = Math.min(1, (ts - t0) / 520), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = money(mainCur, from + (mainVal - from) * e);
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  } else el.textContent = money(mainCur, mainVal);
+  lastTotal = { cur: mainCur, val: mainVal };
+}
+function renderList() {
+  var occ = monthOcc(viewY, viewM);
+  if (selDay) occ = occ.filter(function(o) { return o.key === selDay; });
+  if (sortBy === "amount") occ = occ.slice().sort(function(a, b) { return b.sub.amount - a.sub.amount || a.date - b.date; });
+  var chip = $("filterChip");
+  if (selDay) {
+    var sd = parseKey(selDay);
+    chip.hidden = false;
+    chip.textContent = (sd.getMonth() + 1) + "月" + sd.getDate() + "日 ✕";
+  } else chip.hidden = true;
+  $("sortPill").textContent = sortBy === "date" ? "按日期 ▾" : "按金额 ▾";
+  var box = $("rows");
+  if (!occ.length) {
+    if (!subs.length) box.innerHTML = '<div class="empty">还没有订阅<br><button id="emptyAdd">添加订阅</button></div>';
+    else box.innerHTML = '<div class="empty">' + (selDay ? "这一天没有续费" : "这个月没有续费") + "</div>";
+    var ea = $("emptyAdd"); if (ea) ea.onclick = function() { openForm(null); };
+    return;
+  }
+  box.innerHTML = occ.map(function(o) {
+    var s = o.sub, d = o.date;
+    var diff = Math.round((startOfDay(d) - today) / 86400000);
+    var soon = !o.paid && !s.paused && diff >= 0 && s.remindDays > 0 && diff <= s.remindDays;
+    var cls = "row" + (o.paid || s.paused ? " paid" : "") + (soon ? " soon" : "");
+    var tags = "";
+    if (s.paused) tags += '<span class="tag">已暂停</span>';
+    else if (!s.autoRenew && !o.paid) tags += '<span class="tag warn">手动续费</span>';
+    var sub = WEEK_CN[d.getDay()] + " · " + (d.getMonth() + 1) + "月" + d.getDate() + "日 · " + CYCLE_LABEL[s.cycle] + (s.note ? " · " + esc(s.note) : "");
+    return '<button class="' + cls + '" data-id="' + esc(s.id) + '">' + tileHTML(s, 0, s.paused) +
+      '<span class="mid"><span class="name">' + esc(s.name) + tags + '</span><span class="sub">' + sub + "</span></span>" +
+      '<span class="price">' + money(s.currency, +s.amount || 0) + "<small>" + (s.paused ? "已暂停" : relLabel(d, o.paid)) + "</small></span></button>";
+  }).join("");
+  box.querySelectorAll(".row").forEach(function(r) {
+    r.onclick = function() { openForm(r.getAttribute("data-id")); };
+  });
+}
+function renderSummary() {
+  var active = subs.filter(function(s) { return !s.paused; });
+  var year = {}, monthAvg = {};
+  active.forEach(function(s) {
+    var y = (+s.amount || 0) * PER_YEAR[s.cycle];
+    year[s.currency] = (year[s.currency] || 0) + y;
+    monthAvg[s.currency] = (monthAvg[s.currency] || 0) + y / 12;
+  });
+  function multi(obj) {
+    var ks = Object.keys(obj).sort(function(a, b) { return obj[b] - obj[a]; });
+    if (!ks.length) return "¥0.00";
+    var rest = ks.slice(1).map(function(c) { return "+ " + money(c, obj[c]); }).join(" ");
+    return money(ks[0], obj[ks[0]]) + (rest ? "<small>" + rest + "</small>" : "");
+  }
+  var next = null;
+  active.forEach(function(s) { if (!next || s.nextDate < next.nextDate) next = s; });
+  var nextHTML = "—", nextSub = "";
+  if (next) {
+    var nd = parseKey(next.nextDate);
+    nextHTML = esc(next.name);
+    nextSub = "<small>" + (nd.getMonth() + 1) + "月" + nd.getDate() + "日 · " + relLabel(nd, false) + " · " + money(next.currency, +next.amount || 0) + "</small>";
+  }
+  $("summary").innerHTML =
+    '<div class="sum-card"><div class="k">每月平均</div><div class="v">' + multi(monthAvg) + "</div></div>" +
+    '<div class="sum-card"><div class="k">每年预计</div><div class="v">' + multi(year) + "</div></div>" +
+    '<div class="sum-card"><div class="k">订阅总数</div><div class="v">' + subs.length + (subs.length !== active.length ? "<small>" + active.length + " 个进行中</small>" : "") + "</div></div>" +
+    '<div class="sum-card"><div class="k">最近一笔</div><div class="v" style="font-size:16px">' + nextHTML + nextSub + "</div></div>";
+}
+function renderAll(animateTotal) {
+  $("calCard").innerHTML = calHTML(viewY, viewM);
+  bindCal($("calCard"));
+  $("backMonth").hidden = (viewY === today.getFullYear() && viewM === today.getMonth());
+  renderTotal(animateTotal);
+  renderList();
+  renderSummary();
+  renderWidget();
+}
+function bindCal(card) {
+  card.querySelectorAll("[data-nav]").forEach(function(b) {
+    b.onclick = function() { gotoMonth(+b.getAttribute("data-nav")); };
+  });
+  card.querySelectorAll("[data-day]").forEach(function(c) {
+    c.onclick = function() {
+      var k = c.getAttribute("data-day"), d = parseKey(k);
+      if (d.getMonth() !== viewM || d.getFullYear() !== viewY) {
+        viewY = d.getFullYear(); viewM = d.getMonth(); selDay = k; renderAll(true); return;
+      }
+      selDay = selDay === k ? null : k;
+      renderAll(false);
+    };
+  });
+}
+function gotoMonth(delta) {
+  var wrap = $("calWrap"), old = $("calCard");
+  var clone = old.cloneNode(true);
+  clone.removeAttribute("id");
+  clone.className = "cal-card flip-old " + (delta > 0 ? "flip-next" : "flip-prev");
+  var total = viewY * 12 + viewM + delta;
+  viewY = Math.floor(total / 12); viewM = total % 12;
+  selDay = null;
+  renderAll(true);
+  wrap.appendChild(clone);
+  setTimeout(function() { clone.remove(); }, 520);
+}
+var touchX = null, touchY = null;
+$("calCard").addEventListener("touchstart", function(e) { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; }, { passive: true });
+$("calCard").addEventListener("touchend", function(e) {
+  if (touchX == null) return;
+  var dx = e.changedTouches[0].clientX - touchX, dy = e.changedTouches[0].clientY - touchY;
+  touchX = null;
+  if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) gotoMonth(dx < 0 ? 1 : -1);
+}, { passive: true });
+$("btnBackMonth").onclick = function() {
+  var delta = (today.getFullYear() * 12 + today.getMonth()) - (viewY * 12 + viewM);
+  if (delta) gotoMonth(delta > 0 ? 1 : -1), viewY = today.getFullYear(), viewM = today.getMonth(), renderAll(true);
+};
+$("sortPill").onclick = function() { sortBy = sortBy === "date" ? "amount" : "date"; renderList(); };
+$("filterChip").onclick = function() { selDay = null; renderAll(false); };
+
+/* ---------- sheets & form ---------- */
+var openSheetEl = null;
+function openSheet(el) { closeSheets(); openSheetEl = el; el.classList.add("open"); $("overlay").classList.add("open"); }
+function closeSheets() {
+  document.querySelectorAll(".sheet.open").forEach(function(s) { s.classList.remove("open"); });
+  $("overlay").classList.remove("open"); openSheetEl = null;
+}
+$("overlay").onclick = closeSheets;
+var toastTimer = null;
+function toast(msg) {
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(function() { t.classList.remove("show"); }, 2200);
+}
+function buildPresets() {
+  $("presets").innerHTML = PRESETS.map(function(p, i) {
+    return '<button class="preset" data-i="' + i + '">' + tileHTML({ color: p.color, fg: p.fg, light: p.light, glyph: p.glyph }, 46) + "<span>" + esc(p.name) + "</span></button>";
+  }).join("");
+  $("presets").querySelectorAll(".preset").forEach(function(b) {
+    b.onclick = function() {
+      var p = PRESETS[+b.getAttribute("data-i")];
+      $("fName").value = p.name; $("fGlyph").value = p.glyph;
+      formState.color = p.color; formState.fg = p.fg || ""; formState.light = !!p.light;
+      $("presets").querySelectorAll(".preset").forEach(function(x) { x.classList.remove("on"); });
+      b.classList.add("on"); syncPreview(); syncSwatches();
+    };
+  });
+  $("fColors").innerHTML = COLORS.map(function(c) {
+    return '<button class="sw" data-c="' + c + '" style="background:' + c + '" aria-label="颜色"></button>';
+  }).join("");
+  $("fColors").querySelectorAll(".sw").forEach(function(b) {
+    b.onclick = function() { formState.color = b.getAttribute("data-c"); formState.fg = ""; formState.light = false; syncPreview(); syncSwatches(); };
+  });
+}
+function syncSwatches() {
+  $("fColors").querySelectorAll(".sw").forEach(function(b) { b.classList.toggle("on", b.getAttribute("data-c") === formState.color); });
+}
+function syncPreview() {
+  var p = $("fPreview"), g = $("fGlyph").value.trim() || ($("fName").value.trim().slice(0, 1) || "?");
+  p.textContent = g;
+  p.style.background = formState.color;
+  p.style.color = formState.fg || (formState.light ? "#111" : "#fff");
+  p.className = "tile" + (formState.light ? " light" : "");
+}
+$("fName").addEventListener("input", syncPreview);
+$("fGlyph").addEventListener("input", syncPreview);
+$("fCycle").querySelectorAll("button").forEach(function(b) {
+  b.onclick = function() {
+    formState.cycle = b.getAttribute("data-v");
+    $("fCycle").querySelectorAll("button").forEach(function(x) { x.classList.toggle("on", x === b); });
+  };
+});
+function setCycle(v) {
+  formState.cycle = v;
+  $("fCycle").querySelectorAll("button").forEach(function(x) { x.classList.toggle("on", x.getAttribute("data-v") === v); });
+}
+function openForm(id) {
+  editingId = id || null;
+  var s = id ? subs.filter(function(x) { return x.id === id; })[0] : null;
+  $("formTitle").textContent = s ? "编辑订阅" : "添加订阅";
+  $("formErr").textContent = "";
+  $("presets").querySelectorAll(".preset").forEach(function(x) { x.classList.remove("on"); });
+  if (s) {
+    $("fName").value = s.name; $("fAmount").value = s.amount; $("fCurrency").value = s.currency;
+    $("fDate").value = s.nextDate; $("fRemind").value = String(s.remindDays == null ? 3 : s.remindDays);
+    $("fGlyph").value = s.glyph || ""; $("fAuto").checked = !!s.autoRenew; $("fNote").value = s.note || "";
+    formState.color = s.color; formState.fg = s.fg || ""; formState.light = !!s.light;
+    setCycle(s.cycle);
+    $("editActions").hidden = false;
+    $("btnPause").textContent = s.paused ? "恢复" : "暂停";
+    $("btnDelete").textContent = "删除";
+  } else {
+    $("fName").value = ""; $("fAmount").value = ""; $("fCurrency").value = "CNY";
+    $("fDate").value = fmtKey(today); $("fRemind").value = "3";
+    $("fGlyph").value = ""; $("fAuto").checked = true; $("fNote").value = "";
+    formState.color = "#111111"; formState.fg = ""; formState.light = false;
+    setCycle("monthly");
+    $("editActions").hidden = true;
+  }
+  syncPreview(); syncSwatches();
+  openSheet($("formSheet"));
+}
+$("fab").onclick = function() { openForm(null); };
+$("btnSave").onclick = function() {
+  var name = $("fName").value.trim();
+  var amount = parseFloat($("fAmount").value);
+  var date = $("fDate").value;
+  if (!name) { $("formErr").textContent = "填一下名称"; return; }
+  if (!(amount >= 0) || isNaN(amount)) { $("formErr").textContent = "填一下金额"; return; }
+  if (!date) { $("formErr").textContent = "选一下续费日期"; return; }
+  var glyph = $("fGlyph").value.trim() || name.slice(0, 1);
+  var data = {
+    name: name, amount: Math.round(amount * 100) / 100, currency: $("fCurrency").value,
+    cycle: formState.cycle, nextDate: date, anchorDay: parseKey(date).getDate(),
+    remindDays: +$("fRemind").value, autoRenew: $("fAuto").checked,
+    note: $("fNote").value.trim(), glyph: glyph,
+    color: formState.color, fg: formState.fg, light: formState.light
+  };
+  if (editingId) {
+    var s = subs.filter(function(x) { return x.id === editingId; })[0];
+    if (s) { Object.assign(s, data); rollForward(s); }
+    toast("已保存");
+  } else {
+    var ns = Object.assign({ id: uid(), paused: false, history: [] }, data);
+    rollForward(ns);
+    subs.push(ns);
+    toast("已添加 " + name);
+  }
+  save(); closeSheets(); renderAll(true);
+};
+$("btnMarkPaid").onclick = function() {
+  var s = subs.filter(function(x) { return x.id === editingId; })[0]; if (!s) return;
+  s.history = s.history || [];
+  if (s.history.indexOf(s.nextDate) < 0) s.history.push(s.nextDate);
+  s.nextDate = fmtKey(advance(parseKey(s.nextDate), s.cycle, s.anchorDay));
+  save(); closeSheets(); renderAll(true); toast(s.name + " 已续费");
+};
+$("btnPause").onclick = function() {
+  var s = subs.filter(function(x) { return x.id === editingId; })[0]; if (!s) return;
+  s.paused = !s.paused;
+  if (!s.paused) rollForward(s);
+  save(); closeSheets(); renderAll(true); toast(s.paused ? s.name + " 已暂停" : s.name + " 已恢复");
+};
+$("btnDelete").onclick = function() {
+  var b = $("btnDelete");
+  if (b.textContent !== "确认删除？") { b.textContent = "确认删除？"; return; }
+  subs = subs.filter(function(x) { return x.id !== editingId; });
+  save(); closeSheets(); renderAll(true); toast("已删除");
+};
+
+/* ---------- settings ---------- */
+$("btnSettings").onclick = function() { openSheet($("settingsSheet")); $("btnClear").querySelector("span").textContent = "清空全部订阅"; };
+$("btnExport").onclick = function() {
+  var blob = new Blob([JSON.stringify({ app: "ding-yue-xu-fei", version: 1, subs: subs }, null, 2)], { type: "application/json" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "subscriptions-" + fmtKey(today) + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function() { URL.revokeObjectURL(a.href); }, 2000);
+  toast("已导出");
+};
+$("btnImport").onclick = function() { $("importFile").click(); };
+$("importFile").addEventListener("change", function(e) {
+  var f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  var r = new FileReader();
+  r.onload = function() {
+    try {
+      var data = JSON.parse(r.result);
+      var arr = Array.isArray(data) ? data : data.subs;
+      if (!Array.isArray(arr)) throw new Error("bad");
+      arr = arr.filter(function(s) { return s && s.name && /^\d{4}-\d{2}-\d{2}$/.test(String(s.nextDate)) && s.cycle; }).map(function(s) {
+        return {
+          id: /^[A-Za-z0-9_-]{1,40}$/.test(String(s.id || "")) ? s.id : uid(), name: String(s.name), amount: +s.amount || 0,
+          currency: CUR[s.currency] ? s.currency : "CNY",
+          cycle: CYCLE_LABEL[s.cycle] ? s.cycle : "monthly",
+          nextDate: s.nextDate, anchorDay: s.anchorDay || parseKey(s.nextDate).getDate(),
+          remindDays: s.remindDays == null ? 3 : +s.remindDays,
+          autoRenew: s.autoRenew !== false, note: s.note || "",
+          glyph: String(s.glyph || String(s.name).slice(0, 1)).slice(0, 2), color: safeColor(s.color, "#111111"),
+          fg: s.fg ? safeColor(s.fg, "") : "", light: !!s.light, paused: !!s.paused,
+          history: Array.isArray(s.history) ? s.history.filter(function(k){ return /^\d{4}-\d{2}-\d{2}$/.test(String(k)); }) : []
+        };
+      });
+      subs = arr;
+      subs.forEach(rollForward);
+      save(); closeSheets(); renderAll(true); toast("已导入 " + subs.length + " 个订阅");
+    } catch (err) { toast("导入失败，文件不对"); }
+  };
+  r.readAsText(f);
+});
+$("btnClear").onclick = function() {
+  var label = $("btnClear").querySelector("span");
+  if (label.textContent !== "确认清空？") { label.textContent = "确认清空？"; return; }
+  subs = []; save(); closeSheets(); renderAll(true); toast("已清空");
+};
+
+/* ---------- widget ---------- */
+function renderWidget() {
+  var w = $("widget"); if (!w) return;
+  var occ = monthOcc(today.getFullYear(), today.getMonth());
+  var sums = {}, counts = {};
+  occ.forEach(function(o) {
+    if (o.sub.paused || o.date < today) return;
+    sums[o.sub.currency] = (sums[o.sub.currency] || 0) + (+o.sub.amount || 0);
+    counts[o.sub.currency] = (counts[o.sub.currency] || 0) + 1;
+  });
+  var curs = Object.keys(sums).sort(function(a, b) { return counts[b] - counts[a]; });
+  var amt = curs.length ? money(curs[0], sums[curs[0]]) : "¥0.00";
+  var next = null;
+  subs.filter(function(s) { return !s.paused; }).forEach(function(s) { if (!next || s.nextDate < next.nextDate) next = s; });
+  var nextHTML = next
+    ? '<div class="w-next">' + tileHTML(next, 24) + "<span>" + esc(next.name) + " · " + relLabel(parseKey(next.nextDate), false) + " · " + money(next.currency, +next.amount || 0) + "</span></div>"
+    : '<div class="w-next">还没有订阅</div>';
+  w.innerHTML = '<div class="w-cap">本月还需支付</div><div class="w-amt">' + amt + "</div>" + nextHTML;
+}
+
+/* ---------- init ---------- */
+$("rings").innerHTML = new Array(13).join("<i></i>");
+subs.forEach(rollForward);
+save();
+buildPresets();
+renderAll(false);
+</script>
+</body>
+</html>
