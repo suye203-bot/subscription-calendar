@@ -30,67 +30,141 @@
   html, body { margin: 0; padding: 0; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    background: linear-gradient(180deg,#d9f1fd,#b9e2f8); color: #102a3c;
+    background: #f2f2f4; color: #111;
     padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
   }
   button { font: inherit; border: 0; background: none; cursor: pointer; color: inherit; }
   button, select, input { min-height: 36px; }
   .phone {
     max-width: 430px; margin: 0 auto; min-height: 100dvh;
-    background: linear-gradient(180deg,#eaf7ff 0,#dff3fd 240px,#f4fbff 560px,#ffffff 100%);
+    background: #fff;
     position: relative; padding: 14px 0 150px;
   }
   @media (min-width: 480px) {
     body { padding: 28px 0 40px; }
-    .phone { min-height: calc(100dvh - 68px); border-radius: 38px; box-shadow: 0 18px 50px rgba(23,110,170,.22), 0 2px 10px rgba(23,110,170,.08); }
+    .phone { min-height: calc(100dvh - 68px); border-radius: 38px; box-shadow: 0 18px 50px rgba(0,0,0,.10), 0 2px 10px rgba(0,0,0,.05); }
   }
   /* header */
+  .title-cube{width:14px;height:14px;flex:none}
   .topbar { display: flex; align-items: center; padding: 2px 14px 0; }
   .topbar .sp { width: 40px; }
-  .topbar h1 { flex: 1; text-align: center; font-size: 17px; font-weight: 600; margin: 0; letter-spacing: .1px; }
-  .icon-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #1668a3; font-size: 19px; }
-  .icon-btn:active { background: #dff2fd; }
+  .topbar h1 { flex: 1; text-align: center; display:flex; align-items:center; justify-content:center; gap:6px; font-size: 17px; font-weight: 600; margin: 0; letter-spacing: .1px; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #111; font-size: 19px; }
+  .icon-btn:active { background: #f0f0f3; }
   .total { text-align: center; padding: 16px 20px 4px; }
   .total .amt { font-size: 46px; font-weight: 700; letter-spacing: -1.5px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .total .others { font-size: 14px; color: #5b87a3; font-weight: 600; min-height: 0; }
-  .total .cap { font-size: 13.5px; color: #5b87a3; margin-top: 3px; }
+  .total .others { font-size: 14px; color: #8a8a8e; font-weight: 600; min-height: 0; }
+  .total .cap { font-size: 13.5px; color: #8a8a8e; margin-top: 3px; }
   /* calendar */
   .cal-outer { padding: 26px 18px 0; }
-  .cal-wrap { position: relative; perspective: 1100px; }
-  .rings { position: absolute; top: -11px; left: 26px; right: 26px; display: flex; justify-content: space-between; z-index: 3; pointer-events: none; }
-  .rings i { width: 9px; height: 21px; border: 2px solid #9fd3f0; border-radius: 6px; background: linear-gradient(#fff 45%, transparent 45%); display: block; }
+  .cal-wrap { position: relative; perspective: 2100px; perspective-origin: 50% -8%; transition: height .64s cubic-bezier(.32,.68,.28,1); }
+  .rings { position: absolute; top: -11px; left: 26px; right: 26px; display: flex; justify-content: space-between; z-index: 10; pointer-events: none; }
+  .rings i { width: 9px; height: 21px; border: 2px solid #d8d8dc; border-radius: 6px; background: linear-gradient(#fff 45%, transparent 45%); display: block; }
   .cal-card {
-    background: #fff; border: 1px solid #d9edf9; border-radius: 18px;
-    box-shadow: 0 10px 26px rgba(23,110,170,.10), 0 2px 6px rgba(23,110,170,.05);
-    padding: 16px 14px 12px; position: relative; touch-action: pan-y;
+    background: #fff; border: 1px solid #ececef; border-radius: 18px;
+    box-shadow: 0 10px 26px rgba(0,0,0,.06), 0 2px 6px rgba(0,0,0,.04);
+    padding: 16px 14px 12px; position: relative; z-index: 1; touch-action: pan-y;
   }
-  .cal-card.flip-old { position: absolute; inset: 0; z-index: 2; pointer-events: none; backface-visibility: hidden; }
-  .cal-card.flip-next { transform-origin: 50% 0; animation: flipUp .48s cubic-bezier(.45,.05,.35,1) forwards; }
-  .cal-card.flip-prev { transform-origin: 50% 100%; animation: flipDown .48s cubic-bezier(.45,.05,.35,1) forwards; }
-  @keyframes flipUp { 0% { transform: rotateX(0); opacity: 1; } 70% { opacity: 1; } 100% { transform: rotateX(-88deg); opacity: .25; } }
-  @keyframes flipDown { 0% { transform: rotateX(0); opacity: 1; } 70% { opacity: 1; } 100% { transform: rotateX(88deg); opacity: .25; } }
-  @media (prefers-reduced-motion: reduce) { .cal-card.flip-next, .cal-card.flip-prev { animation: none; opacity: 0; } }
+  /* 纸页以顶部装订环为轴翻动：下个月时旧页底部朝向观看者被掀起、往上翻过装订处，
+     再落到新月份页的背后；回上个月时反过来，上一页从装订处往下翻回来盖上。
+     rotateX 取正值时，轴下方的纸面朝观看者抬起（往上翻）；取负值纸面会向屏幕里沉。 */
+  /* 外层只管位移/层级/透明度，内层只管 rotateX：透明度动画若和 preserve-3d
+     在同一元素上会把 3D 压平，背面就盖不住正面的镜像文字。 */
+  .flip-sheet {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 5; pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .flip-3d {
+    position: absolute; inset: 0;
+    transform-origin: 50% 0; transform-style: preserve-3d; will-change: transform;
+  }
+  .flip-sheet .face {
+    position: absolute; inset: 0; margin: 0; overflow: hidden; border-radius: 18px;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  }
+  .flip-sheet .face-back {
+    transform: rotateX(180deg);
+    background: linear-gradient(180deg, #e9e9ee 0, #f4f4f6 14%, #fbfbfc 42%);
+    border: 1px solid #e0e0e5;
+  }
+  .flip-sheet.flip-next { animation: flipMoveUp .64s cubic-bezier(.32,.68,.28,1) both; }
+  .flip-sheet.flip-prev { animation: flipMoveDown .64s cubic-bezier(.32,.68,.28,1) both; }
+  .flip-sheet.flip-next .flip-3d { animation: flipRotateUp .64s cubic-bezier(.32,.68,.28,1) both; }
+  .flip-sheet.flip-prev .flip-3d { animation: flipRotateDown .64s cubic-bezier(.32,.68,.28,1) both; }
+  .flip-sheet.flip-next .face-front { animation: shadeUp .64s cubic-bezier(.32,.68,.28,1) both; }
+  .flip-sheet.flip-prev .face-front { animation: shadeDown .64s cubic-bezier(.32,.68,.28,1) both; }
+  .flip-sheet.flip-next .face-back { animation: shadeBackUp .64s cubic-bezier(.32,.68,.28,1) both; }
+  .flip-sheet.flip-prev .face-back { animation: shadeBackDown .64s cubic-bezier(.32,.68,.28,1) both; }
+  /* 纸页翻过竖直位置后落到新页背后：位移量约为 |cos(角度)| 的九成，
+     纸的远边在装订环上方露出一截灰色背面，不会一大片盖到金额上。 */
+  @keyframes flipRotateUp {
+    0% { transform: rotateX(0deg); } 52% { transform: rotateX(90deg); }
+    68.4% { transform: rotateX(120deg); } 84.7% { transform: rotateX(150deg); }
+    92.9% { transform: rotateX(165deg); } 100% { transform: rotateX(178deg); }
+  }
+  @keyframes flipMoveUp {
+    0%, 52% { transform: translateY(0); z-index: 5; opacity: 1; }
+    53% { z-index: 0; }
+    68.4% { transform: translateY(calc(var(--flip-h, 380px) * .45)); }
+    84.7% { transform: translateY(calc(var(--flip-h, 380px) * .779)); }
+    92.9% { transform: translateY(calc(var(--flip-h, 380px) * .869)); opacity: 1; }
+    100% { transform: translateY(calc(var(--flip-h, 380px) * .9)); z-index: 0; opacity: 0; }
+  }
+  @keyframes flipRotateDown {
+    0% { transform: rotateX(178deg); } 6.9% { transform: rotateX(165deg); }
+    14.9% { transform: rotateX(150deg); } 31% { transform: rotateX(120deg); }
+    47% { transform: rotateX(90deg); } 100% { transform: rotateX(0deg); }
+  }
+  @keyframes flipMoveDown {
+    0% { transform: translateY(calc(var(--flip-h, 380px) * .9)); z-index: 0; opacity: 0; }
+    6.9% { transform: translateY(calc(var(--flip-h, 380px) * .869)); opacity: 1; }
+    14.9% { transform: translateY(calc(var(--flip-h, 380px) * .779)); }
+    31% { transform: translateY(calc(var(--flip-h, 380px) * .45)); }
+    47% { transform: translateY(0); z-index: 0; opacity: 1; }
+    48% { z-index: 5; }
+    100% { transform: translateY(0); z-index: 5; opacity: 1; }
+  }
+  @keyframes shadeUp {
+    0% { filter: brightness(1); box-shadow: 0 10px 26px rgba(0,0,0,.06), 0 2px 6px rgba(0,0,0,.04); }
+    52%, 100% { filter: brightness(.83); box-shadow: 0 34px 36px rgba(0,0,0,.20); }
+  }
+  @keyframes shadeDown {
+    0%, 47% { filter: brightness(.83); box-shadow: 0 34px 36px rgba(0,0,0,.20); }
+    100% { filter: brightness(1); box-shadow: 0 10px 26px rgba(0,0,0,.06), 0 2px 6px rgba(0,0,0,.04); }
+  }
+  @keyframes shadeBackUp {
+    0%, 52% { filter: brightness(.88); box-shadow: 0 34px 36px rgba(0,0,0,.18); }
+    100% { filter: brightness(1); box-shadow: 0 4px 10px rgba(0,0,0,.05); }
+  }
+  @keyframes shadeBackDown {
+    0% { filter: brightness(1); box-shadow: 0 4px 10px rgba(0,0,0,.05); }
+    47%, 100% { filter: brightness(.88); box-shadow: 0 34px 36px rgba(0,0,0,.18); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cal-wrap { transition: none; }
+    .flip-sheet, .flip-3d, .flip-sheet .face { animation: none !important; }
+  }
   .cal-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 8px; }
   .cal-head .mt { font-size: 16.5px; font-weight: 700; }
-  .cal-head .mt span { color: #8ab8d4; font-weight: 500; margin-left: 5px; }
+  .cal-head .mt span { color: #b0b0b6; font-weight: 500; margin-left: 5px; }
   .cal-nav { display: flex; gap: 2px; }
-  .cal-nav button { width: 38px; height: 36px; font-size: 20px; color: #1668a3; border-radius: 10px; display: grid; place-items: center; }
-  .cal-nav button:active { background: #e3f4fd; }
+  .cal-nav button { width: 38px; height: 36px; font-size: 20px; color: #111; border-radius: 10px; display: grid; place-items: center; }
+  .cal-nav button:active { background: #f0f0f3; }
   .week { display: grid; grid-template-columns: repeat(7, 1fr); }
-  .week div { text-align: center; font-size: 11px; color: #8ab8d4; padding: 3px 0 6px; font-weight: 500; }
+  .week div { text-align: center; font-size: 11px; color: #b0b0b6; padding: 3px 0 6px; font-weight: 500; }
   .grid { display: grid; grid-template-columns: repeat(7, 1fr); }
   .cell { height: 46px; display: grid; place-items: center; position: relative; border-radius: 12px; font-size: 14.5px; font-variant-numeric: tabular-nums; padding: 0; width: 100%; }
-  .cell.adj { color: #b7d3e4; }
-  .cell .today-dot { width: 30px; height: 30px; border-radius: 50%; background: #1f8fe0; color: #fff; display: grid; place-items: center; font-weight: 600; }
-  .cell.sel { background: #dff2fd; }
+  .cell.adj { color: #d1d1d6; }
+  .cell .today-dot { width: 30px; height: 30px; border-radius: 50%; background: #111; color: #fff; display: grid; place-items: center; font-weight: 600; }
+  .cell.sel { background: #f0f0f3; }
   .cell .tile-wrap { position: relative; }
   .cell .badge {
-    position: absolute; right: -8px; bottom: -5px; background: #fff; color: #1668a3;
+    position: absolute; right: -8px; bottom: -5px; background: #fff; color: #111;
     font-size: 9.5px; font-weight: 700; line-height: 1; padding: 2px 3.5px; border-radius: 99px;
     box-shadow: 0 1px 4px rgba(0,0,0,.18);
   }
-  .cell .more { position: absolute; right: -11px; top: -6px; background: #1f8fe0; color: #fff; font-size: 9px; font-weight: 700; padding: 1.5px 4px; border-radius: 99px; }
-  .cell.today-icon .tile { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1f8fe0; }
+  .cell .more { position: absolute; right: -11px; top: -6px; background: #111; color: #fff; font-size: 9px; font-weight: 700; padding: 1.5px 4px; border-radius: 99px; }
+  .cell.today-icon .tile { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #111; }
   .tile {
     display: grid; place-items: center; color: #fff; font-weight: 700; flex: none;
     border-radius: 27%; line-height: 1; overflow: hidden; text-align: center;
@@ -98,16 +172,16 @@
   .tile.light { color: #111; border: 1px solid #e6e6ea; }
   .tile.grey { filter: grayscale(1); opacity: .45; }
   .back-month { display: flex; justify-content: center; margin-top: 12px; }
-  .back-month button { font-size: 13px; font-weight: 600; color: #1668a3; background: #dff2fd; padding: 7px 16px; border-radius: 99px; min-height: 36px; }
+  .back-month button { font-size: 13px; font-weight: 600; color: #111; background: #f0f0f3; padding: 7px 16px; border-radius: 99px; min-height: 36px; }
   .back-month[hidden] { display: none; }
   /* list */
   .list-head { display: flex; align-items: center; justify-content: space-between; padding: 24px 20px 6px; }
   .list-head h2 { font-size: 19px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px; }
-  .filter-chip { font-size: 12.5px; font-weight: 600; background: #1f8fe0; color: #fff; border-radius: 99px; padding: 5px 11px; min-height: 30px; }
-  .sort-pill { font-size: 13px; color: #1668a3; background: #e3f4fd; border-radius: 99px; padding: 7px 13px; font-weight: 500; min-height: 36px; }
+  .filter-chip { font-size: 12.5px; font-weight: 600; background: #111; color: #fff; border-radius: 99px; padding: 5px 11px; min-height: 30px; }
+  .sort-pill { font-size: 13px; color: #111; background: #f0f0f3; border-radius: 99px; padding: 7px 13px; font-weight: 500; min-height: 36px; }
   .rows { padding: 2px 8px 0; }
   .row { display: flex; align-items: center; gap: 13px; width: 100%; text-align: left; padding: 11px 12px; border-radius: 16px; min-height: 64px; }
-  .row:active { background: #eef8fe; }
+  .row:active { background: #f7f7f8; }
   .row .tile { width: 42px; height: 42px; font-size: 17px; border-radius: 11px; }
   .row .mid { flex: 1; min-width: 0; }
   .row .name { font-size: 15.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
@@ -116,24 +190,24 @@
   .row .price small { display: block; font-size: 11.5px; color: #9a9aa0; font-weight: 500; margin-top: 2px; }
   .row.paid { opacity: .45; }
   .row.paid .price small { color: #34a853; font-weight: 600; }
-  .row.soon { background: #e8f6fe; }
-  .row.soon .price small { color: #1780c7; font-weight: 700; }
+  .row.soon { background: #f5f5f7; }
+  .row.soon .price small { color: #111; font-weight: 700; }
   .tag { font-size: 10.5px; font-weight: 600; color: #8a8a8e; background: #f0f0f3; padding: 2px 7px; border-radius: 99px; flex: none; }
   .tag.warn { color: #e07b00; background: #ffeeda; }
   .empty { text-align: center; padding: 34px 30px 10px; color: #9a9aa0; font-size: 14px; }
-  .empty button { margin-top: 14px; background: #1f8fe0; color: #fff; font-weight: 600; font-size: 14.5px; padding: 11px 24px; border-radius: 99px; }
+  .empty button { margin-top: 14px; background: #111; color: #fff; font-weight: 600; font-size: 14.5px; padding: 11px 24px; border-radius: 99px; }
   /* summary */
   .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 22px 18px 0; }
-  .sum-card { position: relative; background: #eef8fe; border: 1px solid #dff2fd; border-radius: 16px; padding: 13px 15px; min-height: 74px; }
+  .sum-card { position: relative; background: #f7f7f8; border: 1px solid #f0f0f3; border-radius: 16px; padding: 13px 15px; min-height: 74px; }
   .sum-card .k { font-size: 12px; color: #9a9aa0; font-weight: 500; }
   .sum-card .v { font-size: 18px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
   .sum-card .v small { font-size: 12px; color: #9a9aa0; font-weight: 500; display: block; margin-top: 1px; }
   /* fab */
   .fab {
     position: fixed; bottom: calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-    right: 20px; width: 58px; height: 58px; border-radius: 50%; background: linear-gradient(145deg,#35a9ec,#1780c7); color: #fff;
+    right: 20px; width: 58px; height: 58px; border-radius: 50%; background: #111; color: #fff;
     font-size: 30px; font-weight: 300; line-height: 1; display: grid; place-items: center;
-    box-shadow: 0 10px 24px rgba(23,128,199,.38); z-index: 20;
+    box-shadow: 0 10px 24px rgba(0,0,0,.22); z-index: 20;
   }
   @media (min-width: 480px) { .fab { right: calc(50% - 215px + 20px); } }
   .fab:active { transform: scale(.94); }
@@ -154,7 +228,7 @@
   .preset { flex: none; display: flex; flex-direction: column; align-items: center; gap: 5px; width: 64px; padding: 2px 0; }
   .preset .tile { width: 46px; height: 46px; font-size: 18px; border-radius: 12px; }
   .preset span { font-size: 11px; color: #666; white-space: nowrap; max-width: 64px; overflow: hidden; text-overflow: ellipsis; }
-  .preset.on .tile { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1f8fe0; }
+  .preset.on .tile { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #111; }
   .field { margin-bottom: 14px; }
   .field label { display: block; font-size: 12.5px; color: #9a9aa0; font-weight: 600; margin-bottom: 6px; }
   .field input[type="text"], .field input[type="number"], .field input[type="date"], .field select, .field textarea {
@@ -162,7 +236,7 @@
     border-radius: 13px; background: #fafafb; outline: none; color: #111; appearance: none;
   }
   .field textarea { min-height: 44px; resize: vertical; }
-  .field input:focus, .field select:focus, .field textarea:focus { border-color: #35a9ec; background: #fff; }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: #111; background: #fff; }
   .two { display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; }
   .two-eq { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .seg { display: grid; grid-template-columns: repeat(4, 1fr); background: #f0f0f3; border-radius: 13px; padding: 3px; }
@@ -170,7 +244,7 @@
   .seg button.on { background: #fff; color: #111; font-weight: 700; box-shadow: 0 1px 5px rgba(0,0,0,.1); }
   .swatches { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
   .sw { width: 34px; height: 34px; border-radius: 50%; flex: none; padding: 0; }
-  .sw.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1f8fe0; }
+  .sw.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #111; }
   .glyph-row { display: flex; gap: 12px; align-items: center; }
   .glyph-row .tile { width: 46px; height: 46px; font-size: 19px; border-radius: 12px; }
   .glyph-row input { width: 84px !important; text-align: center; }
@@ -179,9 +253,9 @@
   .switch { position: relative; width: 52px; height: 32px; flex: none; }
   .switch input { position: absolute; inset: 0; margin: 0; cursor: pointer; appearance: none; -webkit-appearance: none; background: #e2e2e7; border-radius: 99px; transition: background .2s; min-height: 0; }
   .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: transform .2s; }
-  .switch input:checked { background: #1f8fe0; }
+  .switch input:checked { background: #111; }
   .switch input:checked::after { transform: translateX(20px); }
-  .save-btn { width: 100%; background: linear-gradient(145deg,#35a9ec,#1780c7); color: #fff; font-size: 16px; font-weight: 700; padding: 15px; border-radius: 16px; margin-top: 4px; }
+  .save-btn { width: 100%; background: #111; color: #fff; font-size: 16px; font-weight: 700; padding: 15px; border-radius: 16px; margin-top: 4px; }
   .save-btn:active { opacity: .85; }
   .form-err { color: #e03131; font-size: 13px; text-align: center; min-height: 18px; margin: 6px 0 0; }
   .edit-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; margin-top: 14px; }
@@ -198,27 +272,10 @@
     max-width: 88vw; text-align: center;
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
-  /* ice cubes */
-  .cube-row { display: flex; justify-content: center; align-items: flex-end; gap: 5px; padding: 10px 16px 0; }
-  .cube-row svg { width: 23px; height: 23px; animation: cubeFloat 3.4s ease-in-out infinite; }
-  .cube-row svg:first-child { width: 30px; height: 30px; }
-  .cube-row svg:nth-child(2) { animation-delay: .35s; } .cube-row svg:nth-child(3) { animation-delay: .7s; }
-  .cube-row svg:nth-child(4) { animation-delay: 1.05s; } .cube-row svg:nth-child(5) { animation-delay: 1.4s; }
-  .cube-row svg:nth-child(6) { animation-delay: 1.75s; } .cube-row svg:nth-child(7) { animation-delay: 2.1s; }
-  .cube-row svg:nth-child(8) { animation-delay: 2.45s; }
-  @keyframes cubeFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-  .peek-cube { position: absolute; top: -25px; right: -4px; width: 40px; height: 40px; z-index: 4; pointer-events: none;
-    filter: drop-shadow(0 4px 6px rgba(23,110,170,.28)); animation: peekBob 3.6s ease-in-out infinite; }
-  @keyframes peekBob { 0%,100% { transform: rotate(10deg) translateY(0); } 50% { transform: rotate(10deg) translateY(-3px); } }
-  .bday-cube { position: absolute; left: 1px; top: 1px; width: 14px; height: 14px; z-index: 2; pointer-events: none; }
-  .bday-banner { display: flex; align-items: center; gap: 8px; margin: 6px 4px 4px; padding: 9px 13px;
-    background: #e8f6fe; border: 1px solid #cdeffd; border-radius: 14px; font-size: 13.5px; font-weight: 600; color: #1668a3; }
-  .bday-banner svg { width: 22px; height: 22px; flex: none; }
-  .bday-banner span { color: #5b87a3; font-weight: 500; }
-  .empty-cube { width: 46px; height: 46px; margin-bottom: 6px; animation: cubeFloat 3.4s ease-in-out infinite; }
-  .sum-cube { position: absolute; top: 9px; right: 11px; width: 21px; height: 21px; }
-  #widget .w-cube { width: 16px; height: 16px; vertical-align: -3px; margin-right: 5px; }
-  @media (prefers-reduced-motion: reduce) { .cube-row svg, .peek-cube, .empty-cube { animation: none; } }
+  .bday-dot { position:absolute; left:50%; bottom:3px; transform:translateX(-50%); width:5px; height:5px; border-radius:50%; background:#2b9de8; pointer-events:none; }
+  .bday-banner { display:flex; align-items:center; gap:8px; margin:6px 4px 4px; padding:9px 13px; background:#f5f5f7; border-radius:14px; font-size:13.5px; font-weight:600; color:#111; }
+  .bday-banner i { width:6px; height:6px; border-radius:50%; background:#2b9de8; flex:none; }
+  .bday-banner span { color:#8a8a8e; font-weight:500; }
   /* widget */
   #widget { display: none; }
   html[data-hatch-view="widget"] body { background: transparent; padding: 0; }
@@ -243,30 +300,11 @@
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<symbol id="ice-cube" viewBox="0 0 48 48">
-  <rect x="4" y="6" width="40" height="38" rx="11" fill="currentColor" stroke="rgba(70,130,165,.35)" stroke-width="2"/>
-  <ellipse cx="16" cy="14.5" rx="7" ry="3.6" fill="#fff" opacity=".5" transform="rotate(-18 16 14.5)"/>
-  <ellipse cx="13.5" cy="30" rx="3" ry="1.8" fill="#ff9eb8" opacity=".65"/>
-  <ellipse cx="34.5" cy="30" rx="3" ry="1.8" fill="#ff9eb8" opacity=".65"/>
-  <circle cx="18" cy="25" r="2.4" fill="#20313d"/><circle cx="30" cy="25" r="2.4" fill="#20313d"/>
-  <path d="M19 31 Q24 35.5 29 31" fill="none" stroke="#20313d" stroke-width="2.2" stroke-linecap="round"/>
-</symbol></defs></svg>
 <main class="phone" id="app">
   <div class="topbar">
     <div class="sp"></div>
-    <h1>Subscriptions</h1>
+    <h1>Subscriptions <svg class="title-cube" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="9" width="34" height="32" rx="9" fill="none" stroke="#2b9de8" stroke-width="4"/><path d="M7 20h34M24 9v11" stroke="#2b9de8" stroke-width="3" fill="none"/></svg></h1>
     <button class="icon-btn" id="btnSettings" aria-label="设置">ⓘ</button>
-  </div>
-  <div class="cube-row" aria-label="ICEx">
-    <svg style="color:#2b9de8" role="img" aria-label="志賀李玖"><title>志賀李玖</title><use href="#ice-cube"/></svg>
-    <svg style="color:#ffc93c" role="img" aria-label="中村旺太郎"><title>中村旺太郎</title><use href="#ice-cube"/></svg>
-    <svg style="color:#f04b4b" role="img" aria-label="阿久根温世"><title>阿久根温世</title><use href="#ice-cube"/></svg>
-    <svg style="color:#35b558" role="img" aria-label="千田波空斗"><title>千田波空斗</title><use href="#ice-cube"/></svg>
-    <svg style="color:#ff8a3d" role="img" aria-label="筒井俊旭"><title>筒井俊旭</title><use href="#ice-cube"/></svg>
-    <svg style="color:#ff7eb0" role="img" aria-label="山本龍人"><title>山本龍人</title><use href="#ice-cube"/></svg>
-    <svg style="color:#9b7ede" role="img" aria-label="竹野世梛"><title>竹野世梛</title><use href="#ice-cube"/></svg>
-    <svg style="color:#ffffff" role="img" aria-label="八神遼介"><title>八神遼介</title><use href="#ice-cube"/></svg>
   </div>
   <div class="total">
     <div class="amt" id="totalAmt">¥0.00</div>
@@ -277,7 +315,6 @@
     <div class="cal-wrap" id="calWrap">
       <div class="rings" id="rings"></div>
       <div class="cal-card" id="calCard"></div>
-      <svg class="peek-cube" style="color:#2b9de8" aria-hidden="true"><use href="#ice-cube"/></svg>
     </div>
     <div class="back-month" id="backMonth" hidden><button id="btnBackMonth">回到本月</button></div>
   </div>
@@ -365,7 +402,7 @@ var CYCLE_LABEL = { weekly: "每周", monthly: "每月", quarterly: "每季度",
 var PER_YEAR = { weekly: 52, monthly: 12, quarterly: 4, yearly: 1 };
 var WEEK_CN = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 var PRESETS = [
-  { name: "COOLer BOX", glyph: "🧊", color: "#dff2fd", light: true },
+  { name: "COOLer BOX", glyph: "C", color: "#2b9de8" },
   { name: "EBiDAN", glyph: "E", color: "#4aa8e0" },
   { name: "WOWOW", glyph: "W", color: "#141414" },
   { name: "Hulu Japan", glyph: "H", color: "#1ce783", fg: "#0b2e1f" },
@@ -391,10 +428,10 @@ var PRESETS = [
   { name: "知乎", glyph: "知", color: "#0066ff" },
   { name: "X", glyph: "𝕏", color: "#000000" }
 ];
-var COLORS = ["#1f8fe0", "#111111", "#e03131", "#f08c00", "#f5b301", "#2f9e44", "#0ca678", "#5f3dc4", "#c2255c", "#868e96"];
+var COLORS = ["#111111", "#2b9de8", "#e03131", "#f08c00", "#f5b301", "#2f9e44", "#0ca678", "#5f3dc4", "#c2255c", "#868e96"];
 var subs = load();
 var viewY, viewM, selDay = null, sortBy = "date", editingId = null;
-var formState = { cycle: "monthly", color: "#1f8fe0", fg: "", light: false };
+var formState = { cycle: "monthly", color: "#111111", fg: "", light: false };
 var lastTotal = null; // {cur, val}
 var today = startOfDay(new Date());
 viewY = today.getFullYear(); viewM = today.getMonth();
@@ -497,7 +534,7 @@ function calHTML(y, m) {
     } else if (isToday) {
       inner = '<span class="today-dot">' + d.getDate() + "</span>";
     } else inner = String(d.getDate());
-    if (isBday) inner += '<svg class="bday-cube" style="color:#2b9de8" aria-hidden="true"><use href="#ice-cube"/></svg>';
+    if (isBday) inner += '<span class="bday-dot"></span>';
     html += '<button class="' + cls + '" data-day="' + k + '"' + (isBday ? ' title="李玖生日" aria-label="' + (d.getMonth()+1) + '月' + d.getDate() + '日 李玖生日"' : "") + '>' + inner + "</button>";
   }
   return html + "</div>";
@@ -546,9 +583,9 @@ function renderList() {
   var box = $("rows");
   var banner = "";
   if (selDay) { var bd = parseKey(selDay); if (bd.getMonth() === 4 && bd.getDate() === 20)
-    banner = '<div class="bday-banner"><svg style="color:#2b9de8" aria-hidden="true"><use href="#ice-cube"/></svg>李玖生日<span>5月20日</span></div>'; }
+    banner = '<div class="bday-banner"><i></i>李玖生日<span>5月20日</span></div>'; }
   if (!occ.length) {
-    if (!subs.length) box.innerHTML = banner + '<div class="empty"><svg class="empty-cube" style="color:#2b9de8" aria-hidden="true"><use href="#ice-cube"/></svg><br>还没有订阅<br><button id="emptyAdd">添加订阅</button></div>';
+    if (!subs.length) box.innerHTML = banner + '<div class="empty">还没有订阅<br><button id="emptyAdd">添加订阅</button></div>';
     else box.innerHTML = banner + '<div class="empty">' + (selDay ? "这一天没有续费" : "这个月没有续费") + "</div>";
     var ea = $("emptyAdd"); if (ea) ea.onclick = function() { openForm(null); };
     return;
@@ -593,7 +630,7 @@ function renderSummary() {
     nextSub = "<small>" + (nd.getMonth() + 1) + "月" + nd.getDate() + "日 · " + relLabel(nd, false) + " · " + money(next.currency, +next.amount || 0) + "</small>";
   }
   $("summary").innerHTML =
-    '<div class="sum-card"><svg class="sum-cube" style="color:#2b9de8" aria-hidden="true"><use href="#ice-cube"/></svg><div class="k">每月平均</div><div class="v">' + multi(monthAvg) + "</div></div>" +
+    '<div class="sum-card"><div class="k">每月平均</div><div class="v">' + multi(monthAvg) + "</div></div>" +
     '<div class="sum-card"><div class="k">每年预计</div><div class="v">' + multi(year) + "</div></div>" +
     '<div class="sum-card"><div class="k">订阅总数</div><div class="v">' + subs.length + (subs.length !== active.length ? "<small>" + active.length + " 个进行中</small>" : "") + "</div></div>" +
     '<div class="sum-card"><div class="k">最近一笔</div><div class="v" style="font-size:16px">' + nextHTML + nextSub + "</div></div>";
@@ -607,12 +644,14 @@ function renderAll(animateTotal) {
   renderSummary();
   renderWidget();
 }
+var flipping = false;
 function bindCal(card) {
   card.querySelectorAll("[data-nav]").forEach(function(b) {
     b.onclick = function() { gotoMonth(+b.getAttribute("data-nav")); };
   });
   card.querySelectorAll("[data-day]").forEach(function(c) {
     c.onclick = function() {
+      if (flipping) return;
       var k = c.getAttribute("data-day"), d = parseKey(k);
       if (d.getMonth() !== viewM || d.getFullYear() !== viewY) {
         viewY = d.getFullYear(); viewM = d.getMonth(); selDay = k; renderAll(true); return;
@@ -622,17 +661,70 @@ function bindCal(card) {
     };
   });
 }
+function calRows(y, m) {
+  var lead = (new Date(y, m, 1).getDay() + 6) % 7;
+  return Math.ceil((lead + daysIn(y, m)) / 7);
+}
+function makeFlipSheet(frontEl, heightPx, dirClass) {
+  var sheet = document.createElement("div");
+  sheet.className = "flip-sheet " + dirClass;
+  sheet.setAttribute("aria-hidden", "true");
+  sheet.style.height = heightPx + "px";
+  sheet.style.setProperty("--flip-h", heightPx + "px");
+  frontEl.className = "cal-card face face-front";
+  frontEl.querySelectorAll("button").forEach(function(b) { b.tabIndex = -1; });
+  var back = document.createElement("div");
+  back.className = "face face-back";
+  var inner = document.createElement("div");
+  inner.className = "flip-3d";
+  inner.appendChild(frontEl);
+  inner.appendChild(back);
+  sheet.appendChild(inner);
+  return sheet;
+}
 function gotoMonth(delta) {
-  var wrap = $("calWrap"), old = $("calCard");
-  var clone = old.cloneNode(true);
-  clone.removeAttribute("id");
-  clone.className = "cal-card flip-old " + (delta > 0 ? "flip-next" : "flip-prev");
+  if (!delta || flipping) return;
+  var wrap = $("calWrap"), card = $("calCard");
   var total = viewY * 12 + viewM + delta;
-  viewY = Math.floor(total / 12); viewM = total % 12;
-  selDay = null;
-  renderAll(true);
-  wrap.appendChild(clone);
-  setTimeout(function() { clone.remove(); }, 520);
+  var ty = Math.floor(total / 12), tm = ((total % 12) + 12) % 12;
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) {
+    viewY = ty; viewM = tm; selDay = null; renderAll(true); return;
+  }
+  flipping = true;
+  var curH = card.offsetHeight;
+  var targetH = curH + (calRows(ty, tm) - calRows(viewY, viewM)) * 46;
+  var sheet, done = false;
+  function finish() {
+    if (done) return; done = true;
+    if (delta < 0) renderAll(false); // 上一页落定后，把底下的日历换成同一月
+    if (sheet) sheet.remove();
+    wrap.style.height = "";
+    flipping = false;
+  }
+  wrap.style.height = curH + "px";
+  if (delta > 0) {
+    // 旧月份页在上层往上翻走，新月份已经在下面露出
+    var front = card.cloneNode(true);
+    front.removeAttribute("id");
+    viewY = ty; viewM = tm; selDay = null;
+    renderAll(true);
+    sheet = makeFlipSheet(front, curH, "flip-next");
+    wrap.appendChild(sheet);
+  } else {
+    // 上个月的页从装订处往下翻回来，盖住当前页；金额和列表先更新
+    var incoming = document.createElement("div");
+    incoming.innerHTML = calHTML(ty, tm);
+    viewY = ty; viewM = tm; selDay = null;
+    $("backMonth").hidden = (viewY === today.getFullYear() && viewM === today.getMonth());
+    renderTotal(true); renderList(); renderSummary(); renderWidget();
+    sheet = makeFlipSheet(incoming, targetH, "flip-prev");
+    wrap.appendChild(sheet);
+  }
+  void wrap.offsetHeight;
+  requestAnimationFrame(function() { wrap.style.height = targetH + "px"; });
+  sheet.addEventListener("animationend", function(e) { if (e.target === sheet) finish(); });
+  setTimeout(finish, 760);
 }
 var touchX = null, touchY = null;
 $("calCard").addEventListener("touchstart", function(e) { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; }, { passive: true });
@@ -644,7 +736,7 @@ $("calCard").addEventListener("touchend", function(e) {
 }, { passive: true });
 $("btnBackMonth").onclick = function() {
   var delta = (today.getFullYear() * 12 + today.getMonth()) - (viewY * 12 + viewM);
-  if (delta) gotoMonth(delta > 0 ? 1 : -1), viewY = today.getFullYear(), viewM = today.getMonth(), renderAll(true);
+  if (delta) gotoMonth(delta);
 };
 $("sortPill").onclick = function() { sortBy = sortBy === "date" ? "amount" : "date"; renderList(); };
 $("filterChip").onclick = function() { selDay = null; renderAll(false); };
@@ -723,7 +815,7 @@ function openForm(id) {
     $("fName").value = ""; $("fAmount").value = ""; $("fCurrency").value = "CNY";
     $("fDate").value = fmtKey(today); $("fRemind").value = "3";
     $("fGlyph").value = ""; $("fAuto").checked = true; $("fNote").value = "";
-    formState.color = "#1f8fe0"; formState.fg = ""; formState.light = false;
+    formState.color = "#111111"; formState.fg = ""; formState.light = false;
     setCycle("monthly");
     $("editActions").hidden = true;
   }
@@ -842,7 +934,7 @@ function renderWidget() {
   var nextHTML = next
     ? '<div class="w-next">' + tileHTML(next, 24) + "<span>" + esc(next.name) + " · " + relLabel(parseKey(next.nextDate), false) + " · " + money(next.currency, +next.amount || 0) + "</span></div>"
     : '<div class="w-next">还没有订阅</div>';
-  w.innerHTML = '<div class="w-cap"><svg class="w-cube" style="color:#2b9de8" aria-hidden="true"><use href="#ice-cube"/></svg>本月还需支付</div><div class="w-amt">' + amt + "</div>" + nextHTML;
+  w.innerHTML = '<div class="w-cap">本月还需支付</div><div class="w-amt">' + amt + "</div>" + nextHTML;
 }
 
 /* ---------- init ---------- */
